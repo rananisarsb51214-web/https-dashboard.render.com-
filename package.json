@@ -1,0 +1,24 @@
+{
+  "name": "https-dashboard",
+  "version": "1.0.0",
+  "description": "A simple HTTPS dashboard tool deployed on Render",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "dashboard",
+    "https",
+    "render",
+    "monitoring"
+  ],
+  "author": "Muhammad Nisar",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
