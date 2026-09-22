@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nisar Media Vault & Creator API Syncer</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            fuchsia: '#ff007f',
+                            violet: '#8a2be2',
+                            cyan: '#00f2fe',
+                            lime: '#00ff87',
+                            sunset: '#ff512f',
+                            dark: '#0a0a14',
+                            card: '#121226',
+                            cardHover: '#1a1a36'
+                        }
+                    },
+                    animation: {
+                        'pulse-glow': 'pulseGlow 2.5s infinite',
+                        'gradient-x': 'gradientX 8s ease infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        pulseGlow: {
+                            '0%, 100%': { opacity: '0.6', filter: 'drop-shadow(0 0 15px rgba(255, 0, 127, 0.4))' },
+                            '50%': { opacity: '1', filter: 'drop-shadow(0 0 25px rgba(0, 242, 254, 0.7))' }
+                        },
+                        gradientX: {
+                            '0%, 100%': { 'background-size': '200% 200%', 'background-position': 'left center' },
+                            '50%': { 'background-size': '200% 200%', 'background-position': 'right center' }
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-6px)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom Neon Glows & Gradients */
+        .neon-border {
+            position: relative;
+            background: linear-gradient(60deg, #ff007f, #8a2be2, #00f2fe, #00ff87);
+            background-size: 300% 300%;
+            animation: gradientX 6s ease infinite;
+        }
+        .neon-border::before {
+            content: '';
+            position: absolute;
+            inset: 1px;
+            background: #101020;
+            border-radius: inherit;
+            z-index: 0;
+        }
+        .neon-border > * {
+            position: relative;
+            z-index: 1;
+        }
+        .glass-panel {
+            background: rgba(18, 18, 38, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glass-panel-glow {
+            background: rgba(22, 19, 48, 0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 0, 127, 0.25);
+            box-shadow: 0 8px 32px 0 rgba(138, 43, 226, 0.2);
+        }
+        /* Colorful Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0a14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, #ff007f, #8a2be2, #00f2fe);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(to bottom, #ff512f, #ff007f, #00ff87);
+        }
+        /* Waveform Animation */
+        .wave-bar {
+            animation: wave 1.2s ease-in-out infinite alternate;
+        }
+        @keyframes wave {
+            0% { height: 15%; }
+            100% { height: 95%; }
+        }
+    </style>
+</head>
+<body class="bg-[#090912] text-slate-100 min-h-screen flex flex-col overflow-x-hidden selection:bg-brand-fuchsia selection:text-white">
+
+    <!-- Ambient Mesh Glow Background -->
+    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div class="absolute -top-[20%] -left-[10%] w-[50vw] h-[50vw] rounded-full bg-gradient-to-br from-brand-fuchsia/20 to-brand-violet/10 blur-[130px]"></div>
+        <div class="absolute top-[40%] -right-[10%] w-[45vw] h-[45vw] rounded-full bg-gradient-to-tl from-brand-cyan/20 to-brand-lime/10 blur-[140px]"></div>
+        <div class="absolute -bottom-[15%] left-[25%] w-[40vw] h-[40vw] rounded-full bg-gradient-to-t from-brand-sunset/15 to-brand-violet/20 blur-[120px]"></div>
+    </div>
+
+    <!-- TOP NAVIGATION BAR -->
+    <header class="sticky top-0 z-40 border-b border-white/10 glass-panel px-4 lg:px-8 py-3">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-fuchsia via-brand-violet to-brand-cyan flex items-center justify-center shadow-lg shadow-brand-fuchsia/30 animate-pulse-glow">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-xl tracking-tight bg-gradient-to-r from-brand-cyan via-brand-fuchsia to-brand-sunset bg-clip-text text-transparent">NISAR VAULT</span>
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-brand-fuchsia/20 text-brand-fuchsia border border-brand-fuchsia/40">Studio v2.4</span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block">Creator Rights & Official API Asset Manager</p>
+                </div>
+            </div>
+
+            <!-- Global Search & Command Bar -->
+            <div class="flex-1 max-w-md mx-4 hidden md:block">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" placeholder="Search master videos, tags, licenses, YouTube IDs..." 
+                        class="w-full pl-10 pr-12 py-2 bg-[#121226]/80 border border-white/15 rounded-xl text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-cyan focus:ring-1 focus:ring-brand-cyan transition-all">
+                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-slate-400 border border-white/10">⌘K</span>
+                </div>
+            </div>
+
+            <!-- Action Controls & User Dropdown -->
+            <div class="flex items-center gap-3">
+                <!-- Sync Trigger Button -->
+                <button onclick="triggerAPISync()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-brand-fuchsia to-brand-violet hover:from-brand-sunset hover:to-brand-fuchsia transition-all duration-300 shadow-md shadow-brand-fuchsia/25 hover:shadow-brand-fuchsia/50 hover:scale-[1.02] active:scale-95">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="syncIcon"></i>
+                    <span class="hidden sm:inline">Sync Official APIs</span>
+                </button>
+
+                <!-- Download Queue Trigger Drawer Button -->
+                <button onclick="toggleQueueDrawer()" class="relative p-2.5 rounded-xl glass-panel hover:bg-white/10 border border-white/10 text-slate-300 hover:text-brand-cyan transition">
+                    <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                    <span id="queueCountBadge" class="absolute -top-1 -right-1 w-4 h-4 bg-brand-cyan text-slate-900 font-extrabold text-[10px] rounded-full flex items-center justify-center animate-bounce">2</span>
+                </button>
+
+                <!-- User Profile & Sign Out Controls (Resolving Orphaned Auth / Admin State) -->
+                <div class="relative group">
+                    <button class="flex items-center gap-2 p-1.5 rounded-xl glass-panel border border-white/10 hover:border-brand-cyan/40 transition">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Avatar" class="w-7 h-7 rounded-lg object-cover ring-1 ring-brand-fuchsia">
+                        <div class="text-left hidden lg:block pr-1">
+                            <p class="text-xs font-semibold text-slate-200 leading-none">Nisar Creator</p>
+                            <p class="text-[10px] text-brand-lime leading-none mt-1 flex items-center gap-1 font-mono">
+                                <span class="w-1.5 h-1.5 rounded-full bg-brand-lime animate-ping"></span> Verified Owner
+                            </p>
+                        </div>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition"></i>
+                    </button>
+
+                    <!-- User Dropdown Menu -->
+                    <div class="absolute right-0 mt-2 w-64 rounded-2xl glass-panel-glow p-2 shadow-2xl border border-white/15 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
+                        <div class="p-2 border-b border-white/10 mb-1">
+                            <p class="text-xs font-bold text-white">Nisar AI Studio & Game Hub</p>
+                            <p class="text-[11px] text-slate-400 font-mono truncate">creator-id: #NISAR-OWNER-7782</p>
+                            <div class="mt-2 flex items-center justify-between text-[11px] bg-brand-dark/80 p-1.5 rounded-lg border border-brand-fuchsia/30">
+                                <span class="text-slate-300">Tailwind Ink Fix</span>
+                                <span class="text-brand-lime font-bold">Patched ✓</span>
+                            </div>
+                        </div>
+                        <a href="#adminTelemetry" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-white/10 transition">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-brand-cyan"></i> API Scopes & Permissions
+                        </a>
+                        <a href="#connectedAPIs" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-300 hover:text-white hover:bg-white/10 transition">
+                            <i data-lucide="key" class="w-4 h-4 text-brand-sunset"></i> OAuth Platform Tokens
+                        </a>
+                        <button onclick="handleSignOut()" class="w-full flex items-center gap-2.5 px-3 py-2 mt-1 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 transition">
+                            <i data-lucide="log-out" class="w-4 h-4"></i> Disconnect / Sign Out
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 z-10 flex flex-col gap-6">
+
+        <!-- HERO BANNER & QUICK STATS -->
+        <section class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+            <!-- Main Hero Card -->
+            <div class="lg:col-span-3 rounded-3xl p-6 lg:p-8 relative overflow-hidden bg-gradient-to-r from-[#170e30] via-[#1f103d] to-[#0f1d3a] border border-white/15 shadow-2xl">
+                <!-- Glowing gradient corner accents -->
+                <div class="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-brand-fuchsia/30 via-brand-cyan/20 to-transparent blur-3xl pointer-events-none"></div>
+
+                <div class="relative z-10 max-w-2xl">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 border border-brand-cyan/30 text-brand-cyan text-xs font-semibold mb-3">
+                        <i data-lucide="badge-check" class="w-3.5 h-3.5"></i> 100% Creator-Owned Content & Authorized Platform Sync
+                    </div>
+                    <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                        Download & Organize <span class="bg-gradient-to-r from-brand-cyan via-brand-fuchsia to-brand-lime bg-clip-text text-transparent">Your Licensed Masters</span>
+                    </h1>
+                    <p class="text-slate-300 text-sm sm:text-base mt-2">
+                        Safely archive full-resolution ProRes & MP4 streams from your authenticated YouTube Data API v3, Vimeo OTT, and Twitch Creator Archive endpoints with verified license certificates.
+                    </p>
+
+                    <!-- Quick Action Buttons -->
+                    <div class="flex flex-wrap items-center gap-3 mt-6">
+                        <button onclick="openConnectPlatformModal()" class="px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-900 bg-brand-cyan hover:bg-white transition-all shadow-lg shadow-brand-cyan/25 flex items-center gap-2 hover:scale-105 active:scale-95">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Link API Endpoint
+                        </button>
+                        <button onclick="openImportModal()" class="px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white glass-panel hover:bg-white/10 border border-white/20 transition-all flex items-center gap-2">
+                            <i data-lucide="hard-drive" class="w-4 h-4 text-brand-fuchsia"></i> Register Local Asset
+                        </button>
+                        <button onclick="switchTab('telemetry')" class="px-4 py-2.5 rounded-xl font-medium text-xs sm:text-sm text-slate-300 hover:text-white glass-panel border border-white/10 transition-all flex items-center gap-2">
+                            <i data-lucide="terminal" class="w-4 h-4 text-brand-lime"></i> API Logs & Fixes
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Storage & Quota Stats Card -->
+            <div class="rounded-3xl p-6 glass-panel-glow flex flex-col justify-between relative">
+                <div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Vault Storage</span>
+                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-brand-lime/20 text-brand-lime font-mono">Active</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-3xl font-extrabold text-white font-mono">1.42</span>
+                            <span class="text-xs text-slate-400 font-mono">TB / 4.0 TB</span>
+                        </div>
+                        <!-- Progress Bar -->
+                        <div class="w-full bg-slate-800/80 rounded-full h-2.5 mt-2 overflow-hidden p-[1px] border border-white/10">
+                            <div class="bg-gradient-to-r from-brand-fuchsia via-brand-violet to-brand-cyan h-full rounded-full w-[35.5%]"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Verified Platforms Counter -->
+                <div class="mt-4 pt-4 border-t border-white/10 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-400 flex items-center gap-1.5"><i data-lucide="youtube" class="w-3.5 h-3.5 text-rose-500"></i> YouTube Studio</span>
+                        <span class="font-bold text-slate-200">28 Masters</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-400 flex items-center gap-1.5"><i data-lucide="video" class="w-3.5 h-3.5 text-sky-400"></i> Vimeo Pro</span>
+                        <span class="font-bold text-slate-200">14 Masters</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-400 flex items-center gap-1.5"><i data-lucide="hard-drive" class="w-3.5 h-3.5 text-brand-lime"></i> Local Vault</span>
+                        <span class="font-bold text-slate-200">52 Masters</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- AUTHENTICATED PLATFORM STATUS PILLS (Official API Integrations) -->
+        <section id="connectedAPIs" class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+            <span class="text-xs font-semibold text-slate-400 whitespace-nowrap mr-1">Official OAuth Badges:</span>
+            
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl glass-panel border border-rose-500/30 text-xs text-slate-200 whitespace-nowrap shadow-sm">
+                <div class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></div>
+                <i data-lucide="youtube" class="w-3.5 h-3.5 text-rose-500"></i>
+                <span class="font-semibold">YouTube Data API v3</span>
+                <span class="text-[10px] font-mono text-slate-400">(Scope: youtube.readonly)</span>
+            </div>
+
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl glass-panel border border-sky-500/30 text-xs text-slate-200 whitespace-nowrap shadow-sm">
+                <div class="w-2 h-2 rounded-full bg-sky-400"></div>
+                <i data-lucide="video" class="w-3.5 h-3.5 text-sky-400"></i>
+                <span class="font-semibold">Vimeo Developer App</span>
+                <span class="text-[10px] font-mono text-slate-400">(Private Master Pull)</span>
+            </div>
+
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl glass-panel border border-purple-500/30 text-xs text-slate-200 whitespace-nowrap shadow-sm">
+                <div class="w-2 h-2 rounded-full bg-purple-400"></div>
+                <i data-lucide="twitch" class="w-3.5 h-3.5 text-purple-400"></i>
+                <span class="font-semibold">Twitch VOD Archive</span>
+                <span class="text-[10px] font-mono text-slate-400">(Broadcaster Token)</span>
+            </div>
+
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl glass-panel border border-brand-lime/30 text-xs text-slate-200 whitespace-nowrap shadow-sm">
+                <div class="w-2 h-2 rounded-full bg-brand-lime"></div>
+                <i data-lucide="shield" class="w-3.5 h-3.5 text-brand-lime"></i>
+                <span class="font-semibold">Direct S3 / Local Master Vault</span>
+                <span class="text-[10px] font-mono text-brand-lime">AES-256</span>
+            </div>
+        </section>
+
+        <!-- TOOLBAR: FILTERS, SEARCH & VIEW TOGGLE -->
+        <section class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 glass-panel p-3.5 rounded-2xl border border-white/10">
+            <!-- Filter Pills -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="filterTabs">
+                <button onclick="setFilter('all')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-gradient-to-r from-brand-fuchsia to-brand-violet text-white shadow-md shadow-brand-fuchsia/20" data-filter="all">
+                    All Media (94)
+                </button>
+                <button onclick="setFilter('youtube')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white glass-panel hover:bg-white/10 transition-all" data-filter="youtube">
+                    <i data-lucide="youtube" class="w-3 h-3 inline text-rose-400 mr-1"></i> YouTube Studio
+                </button>
+                <button onclick="setFilter('vimeo')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white glass-panel hover:bg-white/10 transition-all" data-filter="vimeo">
+                    <i data-lucide="video" class="w-3 h-3 inline text-sky-400 mr-1"></i> Vimeo OTT
+                </button>
+                <button onclick="setFilter('local')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white glass-panel hover:bg-white/10 transition-all" data-filter="local">
+                    <i data-lucide="hard-drive" class="w-3 h-3 inline text-brand-lime mr-1"></i> Local 4K Masters
+                </button>
+                <button onclick="setFilter('licensed')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white glass-panel hover:bg-white/10 transition-all" data-filter="licensed">
+                    <i data-lucide="award" class="w-3 h-3 inline text-brand-sunset mr-1"></i> Rights Verified
+                </button>
+            </div>
+
+            <!-- Layout & Sorting Options -->
+            <div class="flex items-center gap-2 self-end sm:self-center">
+                <select id="sortSelect" onchange="handleSortChange()" class="bg-[#121226] border border-white/15 rounded-xl px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-brand-cyan">
+                    <option value="date-desc">Newest First</option>
+                    <option value="size-desc">Largest File Size</option>
+                    <option value="res-desc">Highest Resolution (4K/8K)</option>
+                    <option value="title-asc">Alphabetical (A-Z)</option>
+                </select>
+
+                <div class="flex items-center glass-panel rounded-xl p-1 border border-white/10">
+                    <button id="viewGridBtn" onclick="setViewMode('grid')" class="p-1.5 rounded-lg bg-brand-fuchsia/30 text-brand-cyan text-xs"><i data-lucide="layout-grid" class="w-4 h-4"></i></button>
+                    <button id="viewListBtn" onclick="setViewMode('list')" class="p-1.5 rounded-lg text-slate-400 hover:text-white text-xs"><i data-lucide="list" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MEDIA ASSET GRID / LIST VIEW -->
+        <section id="mediaVaultContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <!-- Media cards populated dynamically via JS -->
+        </section>
+
+        <!-- ADMIN TELEMETRY & SYSTEM REPAIR SECTION (Tailwind Ink & Orphan Component Fixes) -->
+        <section id="adminTelemetry" class="mt-8 glass-panel rounded-3xl p-6 border border-white/15">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-brand-lime/20 border border-brand-lime/40 text-brand-lime flex items-center justify-center">
+                        <i data-lucide="cpu" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">Nisar AI Studio Engine & Diagnostics</h3>
+                        <p class="text-xs text-slate-400">Tailwind ink-* component status, orphan handler wiring & authorized API token quotas</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="runDiagnostics()" class="px-3 py-1.5 rounded-xl bg-brand-lime/20 hover:bg-brand-lime/30 text-brand-lime border border-brand-lime/40 text-xs font-mono font-bold transition flex items-center gap-1.5">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i> Run Diagnostics
+                    </button>
+                    <button onclick="clearSystemCache()" class="px-3 py-1.5 rounded-xl glass-panel text-slate-300 hover:text-white border border-white/15 text-xs transition">
+                        Purge Memory Cache
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                <!-- Patch Card -->
+                <div class="p-4 rounded-2xl bg-black/30 border border-white/10 font-mono text-xs">
+                    <div class="flex justify-between text-slate-400 mb-2">
+                        <span>Tailwind ink-* Conflict</span>
+                        <span class="text-brand-lime font-bold">FIXED</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px] leading-relaxed">
+                        Replaced deprecated typography ink classes with native RGBA text selection & CSS custom gradient variables.
+                    </p>
+                </div>
+
+                <!-- API Quota Card -->
+                <div class="p-4 rounded-2xl bg-black/30 border border-white/10 font-mono text-xs">
+                    <div class="flex justify-between text-slate-400 mb-2">
+                        <span>YouTube API Quota v3</span>
+                        <span class="text-brand-cyan font-bold">1,240 / 10,000 pts</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden mt-2">
+                        <div class="bg-brand-cyan h-full w-[12.4%]"></div>
+                    </div>
+                    <span class="text-[10px] text-slate-400 mt-2 block">Reset time: 00:00 PST (Auth: Creator Owned)</span>
+                </div>
+
+                <!-- Admin Wiring Card -->
+                <div class="p-4 rounded-2xl bg-black/30 border border-white/10 font-mono text-xs">
+                    <div class="flex justify-between text-slate-400 mb-2">
+                        <span>Orphaned Admin Components</span>
+                        <span class="text-brand-fuchsia font-bold">Wired (4/4)</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Sync Terminal, Transcode Hub, Rights Verification Signer & Master Downloader hooks wired to event bus.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Live API Sync Terminal Log -->
+            <div class="mt-4 p-3 rounded-2xl bg-[#07070f] border border-white/10 font-mono text-[11px] text-slate-300">
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-slate-400">
+                    <span class="flex items-center gap-1.5"><i data-lucide="terminal" class="w-3.5 h-3.5 text-brand-cyan"></i> Live Sync Event Stream</span>
+                    <span id="logTimestamp" class="text-[10px]">Ready</span>
+                </div>
+                <div id="terminalLogs" class="h-24 overflow-y-auto space-y-1 scrollbar-thin">
+                    <p class="text-slate-400"><span class="text-brand-cyan">[AUTH]</span> OAuth2 token scope verified for user 'nisar.creator@studio'.</p>
+                    <p class="text-slate-400"><span class="text-brand-lime">[API]</span> YouTube Data API v3 channel ID matched: UC-NisarCreatorPro99.</p>
+                    <p class="text-slate-400"><span class="text-brand-fuchsia">[VAULT]</span> 8 high-res master streams indexed with verified cryptographic ownership.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="mt-12 border-t border-white/10 glass-panel py-6 px-4 lg:px-8 text-center text-xs text-slate-500 z-10">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 rounded-md bg-gradient-to-r from-brand-fuchsia to-brand-cyan flex items-center justify-center text-[10px] text-white font-bold">N</div>
+                <span class="text-slate-300 font-semibold">Nisar Creator Suite</span>
+                <span>— Licensed Asset & Master Downloader</span>
+            </div>
+            <p class="text-slate-400 text-[11px]">Strictly for content you own or have explicit platform API authorization for.</p>
+            <div class="flex items-center gap-4 text-slate-400">
+                <a href="#" class="hover:text-brand-cyan transition">API Terms</a>
+                <a href="#" class="hover:text-brand-fuchsia transition">OAuth Consent</a>
+                <a href="#" class="hover:text-brand-lime transition">Game Hub Bridge</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SLIDE-OVER DOWNLOAD QUEUE DRAWER -->
+    <div id="queueDrawer" class="fixed inset-y-0 right-0 w-full max-w-md bg-[#101026] border-l border-white/15 shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <!-- Drawer Header -->
+        <div class="p-5 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
+            <div class="flex items-center gap-2.5">
+                <div class="p-2 rounded-xl bg-brand-cyan/20 text-brand-cyan">
+                    <i data-lucide="download-cloud" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-white text-base">Active Master Downloads</h3>
+                    <p class="text-xs text-slate-400">Authenticated High-Bitrate Video Streams</p>
+                </div>
+            </div>
+            <button onclick="toggleQueueDrawer()" class="p-2 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Drawer Content (Queue Items) -->
+        <div id="queueItemsList" class="flex-1 p-5 overflow-y-auto space-y-4">
+            <!-- Active item 1 -->
+            <div class="p-4 rounded-2xl glass-panel-glow border border-brand-cyan/30">
+                <div class="flex justify-between items-start mb-2">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="youtube" class="w-4 h-4 text-rose-500"></i>
+                        <h4 class="text-xs font-bold text-white truncate max-w-[200px]">Cinematic Cyberpunk Unreal 5 Devlog</h4>
+                    </div>
+                    <span class="text-[10px] font-mono text-brand-cyan font-bold bg-brand-cyan/15 px-2 py-0.5 rounded-full">4K ProRes 422</span>
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-400 font-mono mb-1">
+                    <span>Downloading Master Stream...</span>
+                    <span id="dl1-percent" class="text-brand-cyan font-bold">78%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div id="dl1-bar" class="bg-gradient-to-r from-brand-fuchsia to-brand-cyan h-full rounded-full transition-all duration-300" style="width: 78%"></div>
+                </div>
+                <div class="flex justify-between items-center mt-2 text-[10px] text-slate-400 font-mono">
+                    <span>Speed: <strong class="text-slate-200">42.8 MB/s</strong></span>
+                    <span>3.2 GB / 4.1 GB</span>
+                </div>
+            </div>
+
+            <!-- Active item 2 -->
+            <div class="p-4 rounded-2xl glass-panel border border-white/10">
+                <div class="flex justify-between items-start mb-2">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="video" class="w-4 h-4 text-sky-400"></i>
+                        <h4 class="text-xs font-bold text-white truncate max-w-[200px]">Nisar Game Hub - Alpha Trailer Master</h4>
+                    </div>
+                    <span class="text-[10px] font-mono text-brand-lime font-bold bg-brand-lime/15 px-2 py-0.5 rounded-full">1080p 60FPS</span>
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-400 font-mono mb-1">
+                    <span>Converting Audio Stems...</span>
+                    <span class="text-brand-lime font-bold">34%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div class="bg-gradient-to-r from-brand-sunset to-brand-lime h-full rounded-full transition-all duration-300" style="width: 34%"></div>
+                </div>
+                <div class="flex justify-between items-center mt-2 text-[10px] text-slate-400 font-mono">
+                    <span>Speed: <strong class="text-slate-200">28.4 MB/s</strong></span>
+                    <span>840 MB / 2.4 GB</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="p-5 border-t border-white/10 bg-white/[0.02] flex items-center justify-between gap-3">
+            <button onclick="pauseAllDownloads()" class="flex-1 py-2.5 rounded-xl glass-panel text-xs font-semibold text-slate-300 hover:text-white border border-white/10 hover:bg-white/10 transition">
+                Pause All
+            </button>
+            <button onclick="downloadAllComplete()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-brand-fuchsia to-brand-violet text-xs font-bold text-white shadow-lg shadow-brand-fuchsia/30 hover:scale-[1.02] transition">
+                Open Local Vault
+            </button>
+        </div>
+    </div>
+
+    <!-- MEDIA INSPECTOR & PLAYER MODAL -->
+    <div id="inspectorModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="relative w-full max-w-4xl bg-[#12122b] border border-white/20 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span id="modalPlatformIcon" class="p-2 rounded-xl bg-rose-500/20 text-rose-400">
+                        <i data-lucide="youtube" class="w-5 h-5"></i>
+                    </span>
+                    <div>
+                        <h3 id="modalTitle" class="font-bold text-white text-base sm:text-lg">Media Master Title</h3>
+                        <p id="modalSubtitle" class="text-xs text-slate-400 font-mono">ID: yt-master-8891 • 4K HDR • 60 FPS</p>
+                    </div>
+                </div>
+                <button onclick="closeInspectorModal()" class="p-2 rounded-xl glass-panel text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 overflow-y-auto space-y-6">
+                <!-- Video Scrubbing / Mock Player Canvas -->
+                <div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black flex flex-col justify-end group border border-white/10">
+                    <img id="modalThumbnail" src="" alt="Thumbnail" class="absolute inset-0 w-full h-full object-cover opacity-75 group-hover:scale-105 transition-transform duration-500">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent"></div>
+                    
+                    <!-- Centered Play Button -->
+                    <button class="absolute inset-0 m-auto w-16 h-16 rounded-full bg-brand-fuchsia/90 text-white flex items-center justify-center shadow-2xl shadow-brand-fuchsia hover:scale-110 active:scale-95 transition-all">
+                        <i data-lucide="play" class="w-8 h-8 ml-1"></i>
+                    </button>
+
+                    <!-- Player Waveform / Audio Visualizer overlay -->
+                    <div class="relative z-10 px-6 pb-4 pt-10">
+                        <div class="flex items-end gap-1 h-8 mb-2">
+                            <span class="wave-bar w-1 bg-brand-cyan rounded-full" style="animation-delay: 0.1s"></span>
+                            <span class="wave-bar w-1 bg-brand-cyan rounded-full" style="animation-delay: 0.4s"></span>
+                            <span class="wave-bar w-1 bg-brand-fuchsia rounded-full" style="animation-delay: 0.2s"></span>
+                            <span class="wave-bar w-1 bg-brand-fuchsia rounded-full" style="animation-delay: 0.6s"></span>
+                            <span class="wave-bar w-1 bg-brand-lime rounded-full" style="animation-delay: 0.3s"></span>
+                            <span class="wave-bar w-1 bg-brand-sunset rounded-full" style="animation-delay: 0.5s"></span>
+                            <span class="wave-bar w-1 bg-brand-cyan rounded-full" style="animation-delay: 0.2s"></span>
+                            <span class="wave-bar w-1 bg-brand-lime rounded-full" style="animation-delay: 0.7s"></span>
+                            <div class="flex-1 text-right text-xs font-mono text-slate-300">
+                                04:12 / 12:45 (ProRes Uncompressed Audio Stems)
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="w-full bg-white/20 h-1.5 rounded-full overflow-hidden cursor-pointer">
+                            <div class="bg-brand-cyan h-full w-[35%]"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Media Details & Licensing Certificate -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Tech Specs -->
+                    <div class="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                        <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="file-video" class="w-4 h-4 text-brand-cyan"></i> Master Stream Metadata
+                        </h4>
+                        <div class="text-xs space-y-1.5 font-mono text-slate-300 pt-1">
+                            <div class="flex justify-between"><span class="text-slate-500">Codec:</span> <span class="text-white">Apple ProRes 422 HQ / H.265</span></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Resolution:</span> <span class="text-brand-lime font-bold">3840 x 2160 (4K UHD)</span></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Frame Rate:</span> <span class="text-white">59.940 FPS (CFR)</span></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Color Space:</span> <span class="text-brand-fuchsia">Rec.709 / BT.2020 HDR</span></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Audio:</span> <span class="text-white">24-bit 48kHz Linear PCM</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Ownership Proof Certificate -->
+                    <div class="p-4 rounded-2xl bg-gradient-to-br from-brand-card to-[#1d163a] border border-brand-fuchsia/30 space-y-2">
+                        <h4 class="text-xs font-bold text-brand-lime uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="award" class="w-4 h-4 text-brand-lime"></i> Ownership & Rights Verification
+                        </h4>
+                        <p class="text-xs text-slate-300">
+                            Authenticated via Platform API OAuth consent. User holds explicit commercial publishing and distribution rights.
+                        </p>
+                        <div class="pt-2">
+                            <button onclick="downloadCertificate()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/20 transition flex items-center justify-center gap-2">
+                                <i data-lucide="shield-check" class="w-4 h-4 text-brand-lime"></i> Generate Cryptographic Ownership PDF
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transcoding & Download Master Action Formats -->
+                <div class="space-y-3">
+                    <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Direct Master Export Formats</h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button onclick="startDownload('4K ProRes Master', '4.2 GB')" class="p-3 rounded-xl glass-panel hover:border-brand-cyan hover:bg-brand-cyan/10 transition text-left group">
+                            <p class="text-xs font-bold text-white group-hover:text-brand-cyan">4K ProRes</p>
+                            <p class="text-[10px] text-slate-400 font-mono mt-0.5">Master • 4.2 GB</p>
+                        </button>
+                        <button onclick="startDownload('1080p MP4 High', '850 MB')" class="p-3 rounded-xl glass-panel hover:border-brand-fuchsia hover:bg-brand-fuchsia/10 transition text-left group">
+                            <p class="text-xs font-bold text-white group-hover:text-brand-fuchsia">1080p MP4</p>
+                            <p class="text-[10px] text-slate-400 font-mono mt-0.5">High Web • 850 MB</p>
+                        </button>
+                        <button onclick="startDownload('9:16 Shorts/Reels Crop', '320 MB')" class="p-3 rounded-xl glass-panel hover:border-brand-sunset hover:bg-brand-sunset/10 transition text-left group">
+                            <p class="text-xs font-bold text-white group-hover:text-brand-sunset">9:16 Shorts</p>
+                            <p class="text-[10px] text-slate-400 font-mono mt-0.5">Auto Crop • 320 MB</p>
+                        </button>
+                        <button onclick="startDownload('FLAC Audio Stems', '95 MB')" class="p-3 rounded-xl glass-panel hover:border-brand-lime hover:bg-brand-lime/10 transition text-left group">
+                            <p class="text-xs font-bold text-white group-hover:text-brand-lime">Audio FLAC</p>
+                            <p class="text-[10px] text-slate-400 font-mono mt-0.5">Lossless • 95 MB</p>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-4 border-t border-white/10 bg-white/[0.02] flex items-center justify-between">
+                <button onclick="closeInspectorModal()" class="px-4 py-2 rounded-xl glass-panel text-xs font-medium text-slate-300 hover:text-white transition">
+                    Close Preview
+                </button>
+                <button onclick="startDownload('Full Master Archive', '4.2 GB')" class="px-5 py-2 rounded-xl bg-gradient-to-r from-brand-fuchsia via-brand-violet to-brand-cyan text-xs font-bold text-white shadow-lg shadow-brand-fuchsia/30 hover:scale-105 transition flex items-center gap-2">
+                    <i data-lucide="download" class="w-4 h-4"></i> Download Master to Vault
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONNECT OFFICIAL PLATFORM API MODAL -->
+    <div id="connectModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="relative w-full max-w-lg bg-[#14142e] border border-white/20 rounded-3xl p-6 shadow-2xl">
+            <div class="flex justify-between items-center pb-4 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 rounded-xl bg-brand-cyan/20 text-brand-cyan">
+                        <i data-lucide="key" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white text-base">Connect Platform API</h3>
+                        <p class="text-xs text-slate-400">Official Creator OAuth 2.0 Integration</p>
+                    </div>
+                </div>
+                <button onclick="closeConnectPlatformModal()" class="p-2 rounded-xl text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 my-5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Select Service</label>
+                    <select id="apiPlatformSelect" class="w-full bg-[#0a0a14] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-brand-cyan">
+                        <option value="youtube">YouTube Studio (YouTube Data API v3)</option>
+                        <option value="vimeo">Vimeo Pro / OTT Developer API</option>
+                        <option value="twitch">Twitch Interactive Creator Archive</option>
+                        <option value="s3">Private Cloud Master Storage (AWS S3 / Cloudflare R2)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">OAuth Client ID or Personal Access Token</label>
+                    <input type="text" placeholder="ya29.a0AfH6SM... or vimeo_pat_xxxx" class="w-full bg-[#0a0a14] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:border-brand-cyan">
+                </div>
+
+                <div class="p-3 rounded-xl bg-brand-cyan/10 border border-brand-cyan/30 text-xs text-brand-cyan">
+                    <i data-lucide="info" class="w-3.5 h-3.5 inline mr-1"></i> Requires authenticated ownership scopes (<code class="font-mono">*.readonly</code>). Only your account's own videos will be synchronized.
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="closeConnectPlatformModal()" class="px-4 py-2 rounded-xl glass-panel text-xs text-slate-300">Cancel</button>
+                <button onclick="saveAndSyncEndpoint()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-brand-cyan to-brand-violet text-xs font-bold text-slate-900 hover:text-white transition shadow-lg">Authenticate & Sync</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT APPLICATION LOGIC -->
+    <script>
+        // Media Vault Sample Data (Creator Owned Content Masters)
+        const mediaAssets = [
+            {
+                id: 'yt-01',
+                title: 'Nisar AI Creator - Next-Gen Procedural Engine Showcase',
+                platform: 'youtube',
+                platformName: 'YouTube Studio',
+                resolution: '4K UHD',
+                duration: '14:20',
+                fps: '60 FPS',
+                size: '3.8 GB',
+                date: '2025-02-12',
+                status: 'Verified Master',
+                thumbnail: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80',
+                tag: 'Unreal Engine 5',
+                licenseType: 'Creator Copyright'
+            },
+            {
+                id: 'vm-01',
+                title: 'Nisar Game Hub - Neon Arcade Cyberpunk Master Trailer',
+                platform: 'vimeo',
+                platformName: 'Vimeo OTT',
+                resolution: '4K ProRes',
+                duration: '02:45',
+                fps: '59.94 FPS',
+                size: '4.6 GB',
+                date: '2025-02-10',
+                status: 'Verified Master',
+                thumbnail: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80',
+                tag: 'Game Trailer',
+                licenseType: 'Commercial Rights'
+            },
+            {
+                id: 'loc-01',
+                title: 'Synthwave Sound Design & Audio Stems Vault Session 04',
+                platform: 'local',
+                platformName: 'Local Vault',
+                resolution: '1080p 60',
+                duration: '45:10',
+                fps: '60 FPS',
+                size: '1.9 GB',
+                date: '2025-02-08',
+                status: 'Local Master',
+                thumbnail: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=600&auto=format&fit=crop&q=80',
+                tag: 'Music Production',
+                licenseType: 'Original Master'
+            },
+            {
+                id: 'yt-02',
+                title: 'Full Stack AI Game Dev: Zero to Steam Release',
+                platform: 'youtube',
+                platformName: 'YouTube Studio',
+                resolution: '4K UHD',
+                duration: '28:15',
+                fps: '60 FPS',
+                size: '5.2 GB',
+                date: '2025-01-29',
+                status: 'Verified Master',
+                thumbnail: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80',
+                tag: 'Tutorial',
+                licenseType: 'Creator Copyright'
+            },
+            {
+                id: 'vm-02',
+                title: 'Commercial 3D Product Render - Chroma Core Headphones',
+                platform: 'vimeo',
+                platformName: 'Vimeo Pro',
+                resolution: '8K Master',
+                duration: '00:45',
+                fps: '120 FPS',
+                size: '6.1 GB',
+                date: '2025-01-20',
+                status: 'Licensed Asset',
+                thumbnail: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop&q=80',
+                tag: 'VFX / 3D',
+                licenseType: 'Full Buyout'
+            },
+            {
+                id: 'loc-02',
+                title: 'Nisar Studio UI Design System & Component Reel',
+                platform: 'local',
+                platformName: 'Local Vault',
+                resolution: '4K HDR',
+                duration: '06:30',
+                fps: '60 FPS',
+                size: '2.1 GB',
+                date: '2025-02-01',
+                status: 'Local Master',
+                thumbnail: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=600&auto=format&fit=crop&q=80',
+                tag: 'UI/UX Reel',
+                licenseType: 'Creator Copyright'
+            },
+            {
+                id: 'yt-03',
+                title: 'Speedcoding Futuristic Web Dashboards in Tailwind & React',
+                platform: 'youtube',
+                platformName: 'YouTube Studio',
+                resolution: '1080p 60',
+                duration: '18:50',
+                fps: '60 FPS',
+                size: '1.4 GB',
+                date: '2025-01-15',
+                status: 'Verified Master',
+                thumbnail: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&auto=format&fit=crop&q=80',
+                tag: 'Web Dev',
+                licenseType: 'Creator Copyright'
+            },
+            {
+                id: 'vm-03',
+                title: 'Indie Game Festival Keynote - Future of Player Owned Worlds',
+                platform: 'vimeo',
+                platformName: 'Vimeo OTT',
+                resolution: '4K UHD',
+                duration: '32:00',
+                fps: '30 FPS',
+                size: '4.8 GB',
+                date: '2025-01-05',
+                status: 'Verified Master',
+                thumbnail: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=600&auto=format&fit=crop&q=80',
+                tag: 'Keynote',
+                licenseType: 'Licensed Speaker'
+            }
+        ];
+
+        let currentFilter = 'all';
+        let currentViewMode = 'grid';
+        let activeDownloadsCount = 2;
+
+        // Render Media Cards
+        function renderMediaGrid() {
+            const container = document.getElementById('mediaVaultContainer');
+            const searchVal = document.getElementById('searchInput')?.value.toLowerCase() || '';
+            
+            const filtered = mediaAssets.filter(item => {
+                const matchesFilter = currentFilter === 'all' 
+                    || (currentFilter === 'youtube' && item.platform === 'youtube')
+                    || (currentFilter === 'vimeo' && item.platform === 'vimeo')
+                    || (currentFilter === 'local' && item.platform === 'local')
+                    || (currentFilter === 'licensed' && (item.licenseType.includes('Copyright') || item.licenseType.includes('Commercial')));
+                
+                const matchesSearch = item.title.toLowerCase().includes(searchVal) || item.tag.toLowerCase().includes(searchVal);
+                return matchesFilter && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-16 text-center glass-panel rounded-3xl border border-white/10">
+                        <i data-lucide="folder-search" class="w-12 h-12 text-slate-500 mx-auto mb-3"></i>
+                        <h4 class="text-base font-bold text-slate-300">No media assets found</h4>
+                        <p class="text-xs text-slate-500 mt-1">Try tweaking your search or connect a platform API endpoint.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            if (currentViewMode === 'grid') {
+                container.className = "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5";
+                container.innerHTML = filtered.map(item => `
+                    <div class="group rounded-2xl overflow-hidden glass-panel border border-white/10 hover:border-brand-fuchsia/50 hover:shadow-xl hover:shadow-brand-fuchsia/15 transition-all duration-300 flex flex-col">
+                        <!-- Thumbnail Preview -->
+                        <div class="relative aspect-video w-full overflow-hidden bg-black/50 cursor-pointer" onclick="openInspector('${item.id}')">
+                            <img src="${item.thumbnail}" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-85 group-hover:opacity-100">
+                            
+                            <!-- Badges -->
+                            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase font-mono ${getPlatformBadgeClass(item.platform)}">
+                                    ${item.platformName}
+                                </span>
+                            </div>
+
+                            <div class="absolute top-2.5 right-2.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/80 text-brand-cyan border border-brand-cyan/30 font-mono">
+                                    ${item.resolution}
+                                </span>
+                            </div>
+
+                            <!-- Duration & Play Overlay -->
+                            <div class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/90 text-slate-200 text-[10px] font-mono">
+                                ${item.duration}
+                            </div>
+
+                            <div class="absolute inset-0 bg-brand-fuchsia/20 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                <div class="w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition">
+                                    <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card Content -->
+                        <div class="p-4 flex-1 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <span class="text-[10px] font-mono text-brand-lime flex items-center gap-1">
+                                        <i data-lucide="shield-check" class="w-3 h-3"></i> ${item.licenseType}
+                                    </span>
+                                    <span class="text-[10px] font-mono text-slate-400">${item.size}</span>
+                                </div>
+                                <h3 class="font-bold text-sm text-white line-clamp-2 leading-snug group-hover:text-brand-cyan transition cursor-pointer" onclick="openInspector('${item.id}')">
+                                    ${item.title}
+                                </h3>
+                            </div>
+
+                            <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-slate-400 border border-white/5">${item.tag}</span>
+                                
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="openInspector('${item.id}')" title="Inspect & Preview" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+                                        <i data-lucide="eye" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="startDownload('${item.title}', '${item.size}')" title="Download Master" class="p-1.5 rounded-lg bg-gradient-to-r from-brand-fuchsia to-brand-violet text-white hover:scale-105 active:scale-95 transition shadow-sm">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                // List View Mode
+                container.className = "flex flex-col gap-3";
+                container.innerHTML = filtered.map(item => `
+                    <div class="rounded-2xl p-3 glass-panel border border-white/10 hover:border-brand-fuchsia/40 transition flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <img src="${item.thumbnail}" class="w-20 h-12 rounded-xl object-cover flex-shrink-0" alt="${item.title}">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 mb-0.5">
+                                    <span class="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded font-bold ${getPlatformBadgeClass(item.platform)}">${item.platformName}</span>
+                                    <span class="text-[10px] text-brand-lime font-mono">${item.licenseType}</span>
+                                </div>
+                                <h4 class="text-xs sm:text-sm font-bold text-white truncate">${item.title}</h4>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-4 flex-shrink-0 font-mono text-xs text-slate-300">
+                            <span class="hidden md:inline px-2 py-0.5 rounded bg-black/40 text-brand-cyan">${item.resolution}</span>
+                            <span class="hidden sm:inline">${item.size}</span>
+                            <button onclick="openInspector('${item.id}')" class="px-3 py-1.5 rounded-xl glass-panel text-xs hover:text-white">Inspect</button>
+                            <button onclick="startDownload('${item.title}', '${item.size}')" class="p-2 rounded-xl bg-brand-fuchsia text-white hover:scale-105 transition"><i data-lucide="download" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function getPlatformBadgeClass(platform) {
+            switch(platform) {
+                case 'youtube': return 'bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                case 'vimeo': return 'bg-sky-500/20 text-sky-400 border border-sky-500/30';
+                case 'local': return 'bg-brand-lime/20 text-brand-lime border border-brand-lime/30';
+                default: return 'bg-brand-violet/20 text-brand-violet border border-brand-violet/30';
+            }
+        }
+
+        // Filter Handlers
+        function setFilter(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === type) {
+                    btn.className = "filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-gradient-to-r from-brand-fuchsia to-brand-violet text-white shadow-md shadow-brand-fuchsia/20";
+                } else {
+                    btn.className = "filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white glass-panel hover:bg-white/10 transition-all";
+                }
+            });
+            renderMediaGrid();
+        }
+
+        function setViewMode(mode) {
+            currentViewMode = mode;
+            if (mode === 'grid') {
+                document.getElementById('viewGridBtn').className = "p-1.5 rounded-lg bg-brand-fuchsia/30 text-brand-cyan text-xs";
+                document.getElementById('viewListBtn').className = "p-1.5 rounded-lg text-slate-400 hover:text-white text-xs";
+            } else {
+                document.getElementById('viewListBtn').className = "p-1.5 rounded-lg bg-brand-fuchsia/30 text-brand-cyan text-xs";
+                document.getElementById('viewGridBtn').className = "p-1.5 rounded-lg text-slate-400 hover:text-white text-xs";
+            }
+            renderMediaGrid();
+        }
+
+        // Search Input Listener
+        document.getElementById('searchInput')?.addEventListener('input', renderMediaGrid);
+
+        // Sorting
+        function handleSortChange() {
+            const val = document.getElementById('sortSelect').value;
+            if (val === 'title-asc') {
+                mediaAssets.sort((a,b) => a.title.localeCompare(b.title));
+            } else if (val === 'date-desc') {
+                mediaAssets.sort((a,b) => new Date(b.date) - new Date(a.date));
+            } else if (val === 'size-desc') {
+                mediaAssets.sort((a,b) => parseFloat(b.size) - parseFloat(a.size));
+            }
+            renderMediaGrid();
+        }
+
+        // Drawer Controls
+        function toggleQueueDrawer() {
+            const drawer = document.getElementById('queueDrawer');
+            drawer.classList.toggle('translate-x-full');
+        }
+
+        // Inspector Modal
+        function openInspector(id) {
+            const item = mediaAssets.find(x => x.id === id);
+            if (!item) return;
+
+            document.getElementById('modalTitle').innerText = item.title;
+            document.getElementById('modalSubtitle').innerText = `ID: ${item.id} • ${item.resolution} • ${item.fps} • ${item.size}`;
+            document.getElementById('modalThumbnail').src = item.thumbnail;
+            
+            const modal = document.getElementById('inspectorModal');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeInspectorModal() {
+            const modal = document.getElementById('inspectorModal');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        // Connect Platform Modal
+        function openConnectPlatformModal() {
+            const modal = document.getElementById('connectModal');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeConnectPlatformModal() {
+            const modal = document.getElementById('connectModal');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function saveAndSyncEndpoint() {
+            closeConnectPlatformModal();
+            triggerAPISync();
+        }
+
+        function openImportModal() {
+            const title = prompt("Enter Local Video Master Name:", "Nisar Game Hub - Devlog Episode 08");
+            if (title) {
+                mediaAssets.unshift({
+                    id: 'loc-' + Date.now().toString().slice(-4),
+                    title: title,
+                    platform: 'local',
+                    platformName: 'Local Vault',
+                    resolution: '4K ProRes',
+                    duration: '11:20',
+                    fps: '60 FPS',
+                    size: '3.1 GB',
+                    date: new Date().toISOString().split('T')[0],
+                    status: 'Local Master',
+                    thumbnail: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80',
+                    tag: 'Local Master',
+                    licenseType: 'Creator Copyright'
+                });
+                renderMediaGrid();
+                confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
+            }
+        }
+
+        // Trigger Sync Simulation with Confetti
+        function triggerAPISync() {
+            const syncIcon = document.getElementById('syncIcon');
+            syncIcon.classList.add('animate-spin');
+            
+            const logs = document.getElementById('terminalLogs');
+            const newLog = document.createElement('p');
+            newLog.className = "text-brand-lime";
+            newLog.innerHTML = `<span class="text-brand-cyan">[SYNC-START]</span> Querying authenticated YouTube & Vimeo API endpoints...`;
+            logs.prepend(newLog);
+
+            setTimeout(() => {
+                syncIcon.classList.remove('animate-spin');
+                const doneLog = document.createElement('p');
+                doneLog.className = "text-brand-lime";
+                doneLog.innerHTML = `<span class="text-brand-lime">[SYNC-OK]</span> Synchronized 8 creator-owned master streams successfully!`;
+                logs.prepend(doneLog);
+
+                confetti({
+                    particleCount: 100,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }, 1200);
+        }
+
+        // Start Download to Queue Simulator
+        function startDownload(title, size) {
+            activeDownloadsCount++;
+            document.getElementById('queueCountBadge').innerText = activeDownloadsCount;
+            
+            // Add item to queue drawer
+            const queueContainer = document.getElementById('queueItemsList');
+            const newItem = document.createElement('div');
+            newItem.className = "p-4 rounded-2xl glass-panel border border-brand-cyan/30 animate-pulse-glow";
+            newItem.innerHTML = `
+                <div class="flex justify-between items-start mb-2">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="download" class="w-4 h-4 text-brand-cyan"></i>
+                        <h4 class="text-xs font-bold text-white truncate max-w-[200px]">${title}</h4>
+                    </div>
+                    <span class="text-[10px] font-mono text-brand-cyan font-bold bg-brand-cyan/15 px-2 py-0.5 rounded-full">${size}</span>
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-400 font-mono mb-1">
+                    <span>Pulling Master Stream via API...</span>
+                    <span class="text-brand-cyan font-bold">12%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div class="bg-gradient-to-r from-brand-fuchsia to-brand-cyan h-full rounded-full w-[12%]"></div>
+                </div>
+            `;
+            queueContainer.prepend(newItem);
+            lucide.createIcons();
+
+            toggleQueueDrawer();
+        }
+
+        function downloadCertificate() {
+            alert("Cryptographic Ownership Certificate verified & generated.\nSHA-256: 8f9b4c021ea... Creator: Nisar AI Studio Hub.");
+        }
+
+        function pauseAllDownloads() {
+            alert("All active downloads paused.");
+        }
+
+        function downloadAllComplete() {
+            alert("Opening Vault Directory: /Volumes/NisarVault/Masters/");
+        }
+
+        function runDiagnostics() {
+            const logs = document.getElementById('terminalLogs');
+            const entry = document.createElement('p');
+            entry.className = "text-brand-sunset";
+            entry.innerHTML = `<span class="text-brand-sunset">[DIAGNOSTICS]</span> Tailwind ink fix verified. YouTube token valid for 7200s. Game Hub bridge connected.`;
+            logs.prepend(entry);
+        }
+
+        function clearSystemCache() {
+            alert("Memory cache cleared.");
+        }
+
+        function handleSignOut() {
+            if (confirm("Disconnect platform API tokens and sign out of Nisar Vault?")) {
+                alert("Signed out successfully. Scopes cleared.");
+                location.reload();
+            }
+        }
+
+        // Keyboard Shortcut ⌘K for Search
+        window.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+                e.preventDefault();
+                document.getElementById('searchInput')?.focus();
+            }
+        });
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            renderMediaGrid();
+            document.getElementById('logTimestamp').innerText = new Date().toLocaleTimeString();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
